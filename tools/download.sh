@@ -17,7 +17,8 @@ for part in a1d81d9f7fc7195c937f9ad12e2a2c66441ecb4e/download_2d_perspective.zip
 curl -fsSL --retry 3 "$base$part" -o "${part##*/}"
 unzip -oq "${part##*/}"
 done
-curl -fSL --retry 4 -C - "${base}ed180d24c0a144f2f1ac71c2c655a3e986517ed8/data_2d_semantics.zip" -o semantic.zip
+[ -s semantic.zip ] && unzip -Z -1 semantic.zip >/dev/null 2>&1 || curl -fSL --retry 4 -C - "${base}ed180d24c0a144f2f1ac71c2c655a3e986517ed8/data_2d_semantics.zip" -o semantic.zip
 
 cd ..
 python tools/fetch.py 0:250:100 3:20:100 5:100:100
+python src/real.py fetch

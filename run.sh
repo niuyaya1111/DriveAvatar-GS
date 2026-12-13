@@ -16,5 +16,6 @@ with zipfile.ZipFile('data/semantic.zip') as z:
 PY
 python src/sim.py
 python src/detect.py
+python src/real.py
 python src/check.py
 python src/show.py

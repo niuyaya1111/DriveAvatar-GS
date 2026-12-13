@@ -1,4 +1,4 @@
-"""Render a narrated-by-captions 60 second tour from the saved experiment, no GUI."""
+"""Render a narrated-by-captions 84 second tour from the saved experiment, no GUI."""
 
 from street import np, cv2, Path, json, load, TEST, view
 from fusion import truth, warp
