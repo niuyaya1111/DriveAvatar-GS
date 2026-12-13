@@ -1,0 +1,9 @@
+.venv/
+.extensions/
+__pycache__/
+.ruff_cache/
+data/
+runs/
+weights/
+logs/
+*.pyc
