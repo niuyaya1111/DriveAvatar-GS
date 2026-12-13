@@ -1,0 +1,11 @@
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+scipy==1.15.3
+gsplat==1.5.3
+transformers==4.46.3
+scikit-image==0.25.2
+imageio-ffmpeg==0.8.2
+requests==2.34.2
+ninja==1.13.2
+lpips==0.1.4
+pillow==12.3.0
