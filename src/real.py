@@ -36,6 +36,26 @@ def match(pred, gt):
     return hits
 
 
+def real_data(z, s, i):
+    imgs = []
+    labels = []
+    for j in range(i, i + 32):
+        key = f"data_2d_semantics/train/2013_05_28_drive_{s:04}_sync/image_00/instance/{j:010}.png"
+        if key not in z.NameToInfo:
+            continue
+        raw = cv2.imdecode(np.frombuffer(z.read(key), np.uint8), -1)[1::2, 1::2]
+        gt = []
+        for k in np.unique(raw):
+            if 24000 <= k < 25000:
+                r = box(raw == k)
+                if r[3] - r[1] >= 24 and r[2] - r[0] >= 5:
+                    gt.append(r)
+        img = cv2.imread(f"data/{s:02}/0/{j:010}.png")
+        imgs.append(cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA)[:, :, ::-1])
+        labels.append(gt)
+    return imgs, labels
+
+
 @torch.inference_mode()
 def main():
     model = ssdlite320_mobilenet_v3_large(weights=None, weights_backbone=None)
@@ -46,24 +66,7 @@ def main():
     z = zipfile.ZipFile("data/semantic.zip")
     results = {}
     for s, i in SAMPLES:
-        imgs = []
-        labels = []
-        for j in range(i, i + 32):
-            key = f"data_2d_semantics/train/2013_05_28_drive_{s:04}_sync/image_00/instance/{j:010}.png"
-            if key not in z.NameToInfo:
-                continue
-            raw = cv2.imdecode(np.frombuffer(z.read(key), np.uint8), -1)[1::2, 1::2]
-            gt = []
-            for k in np.unique(raw):
-                if 24000 <= k < 25000:
-                    r = box(raw == k)
-                    if r[3] - r[1] >= 24 and r[2] - r[0] >= 5:
-                        gt.append(r)
-            img = cv2.imread(f"data/{s:02}/0/{j:010}.png")
-            imgs.append(
-                cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA)[:, :, ::-1]
-            )
-            labels.append(gt)
+        imgs, labels = real_data(z, s, i)
         info = {"frames": len(imgs), "targets": sum(map(len, labels))}
         for mode in [0, 1]:
             pred = []
