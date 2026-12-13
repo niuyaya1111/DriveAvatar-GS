@@ -22,7 +22,7 @@ def warp(c2w, z, i, j):
     return xy, src[..., 2]
 
 
-def fuse(d, z, i, check=True):
+def fuse(d, z, i, check=True, soft=False):
     p = d["prob"][i]
     acc = p.copy()
     weight = np.ones((H, W), "f")
@@ -39,6 +39,10 @@ def fuse(d, z, i, check=True):
         if check:
             ok &= residual < 0.12
         w = ok * q.max(-1)
+        if soft:
+            rgb = cv2.remap(d["rgb"][j], xy, None, cv2.INTER_LINEAR)
+            delta = np.abs(rgb.astype("f") - d["rgb"][i]).mean(-1)
+            w *= np.exp(-residual / 0.20 - delta / 40)
         diff += w * np.abs(p - q).sum(-1) / 2
         support += ok
         acc += w[..., None] * q
@@ -61,13 +65,31 @@ def boundary(x, mask, k):
     )
 
 
-def evaluate(s, zfile, version="plus"):
+def guided(rgb, prob):
+    """Local linear fit q = a * luminance + b in a 7x7 patch, then average fits."""
+    g = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype("f")[..., None] / 255
+
+    def avg(x):
+        return cv2.blur(x, (7, 7)).reshape(x.shape)
+
+    mu, pm = avg(g), avg(prob)
+    a = (avg(g * prob) - mu * pm) / (avg(g * g) - mu * mu + 0.001)
+    q = (avg(a) * g + avg(pm - a * mu)).clip(0, 1)
+    return q / q.sum(-1, keepdims=True).clip(1e-8)
+
+
+def evaluate(s, zfile, version="plus", variants=None):
     root = Path("runs", s)
     d = load(s)
     d["prob"] = d["prob"].astype("f")
     gs = dict(np.load(root / version / "views.npz"))
     depth = np.where((gs["alpha"] > 0.7) & (gs["depth"] < 82), gs["depth"], 0)
     inputs = dict(A=None, B=d["depth"], C=depth, D=depth)
+    dest = root / version
+    if variants:
+        dest = Path("runs/v2", s)
+        dest.mkdir(parents=True, exist_ok=True)
+        inputs = {name: depth for name in variants}
     outputs = {}
     for name, z in inputs.items():
         counts = np.zeros((2, 6))
@@ -78,8 +100,29 @@ def evaluate(s, zfile, version="plus"):
             t = time.perf_counter()
             p = d["prob"][i]
             q, div, n = (
-                (p, 0, np.zeros((H, W))) if z is None else fuse(d, z, i, name != "D")
+                (p, 0, np.zeros((H, W)))
+                if z is None
+                else fuse(d, z, i, name in ("B", "C"), name in ("soft", "both"))
             )
+            if name in ("edge", "both"):
+                # Preserve single-frame fallback at pixels with no geometric support.
+                q = np.where((n > 0)[..., None], guided(d["rgb"][i], q), p)
+            if name == "guard":
+                # Reject transfers on a 3x3 transition of the target semantic class.
+                label = p.argmax(-1).astype("uint8")
+                kernel = np.ones((3, 3), np.uint8)
+                edge = cv2.morphologyEx(label, cv2.MORPH_GRADIENT, kernel) > 0
+                q = np.where(edge[..., None], p, q)
+            if name == "surface":
+                # Let neighbors reclassify road vs sidewalk only within the target ground footprint.
+                keep = (p.argmax(-1) == 2) | (q.argmax(-1) == 2)
+                q = np.where(keep[..., None], p, q)
+            if name == "anchor":
+                # Low-margin transfers are the least stable: require a clear winner.
+                ordered = np.sort(q, axis=-1)
+                q = np.where(
+                    ((ordered[..., 2] - ordered[..., 1]) < 0.35)[..., None], p, q
+                )
             y = q.argmax(-1).astype("uint8")
             seconds += time.perf_counter() - t
             gt = truth(zfile, s, d["ids"][i])
@@ -120,13 +163,24 @@ def evaluate(s, zfile, version="plus"):
             bf1=f1.mean(),
             seconds=seconds,
         )
+        if variants:
+            result["budgets"] = {}
+            for pct in [1, 5, 10, 15, 20, 30, 50]:
+                size = round(len(a) * pct / 100)
+                result["budgets"][pct] = [size / len(a)] + [
+                    float(
+                        a[np.argsort(-a[:, j], kind="stable")[:size], 2].sum()
+                        / a[:, 2].sum()
+                    )
+                    for j in [0, 1]
+                ]
         for j, label in enumerate(["entropy", "review"]):
             top = np.argsort(-a[:, j], kind="stable")[:k]
             left = a.sum(0) - a[top].sum(0)
             result[label] = a[top, 2].sum() / a[:, 2].sum()
             result[label + "_risk"] = left[2] / left[3]
             result[label + "_coverage"] = left[3] / a[:, 3].sum()
-            if name == "C" and j == 1:
+            if (name == "C" or variants) and j == 1:
                 queue = [
                     dict(
                         frame=int(d["ids"][TEST[h // 64]]),
@@ -136,15 +190,37 @@ def evaluate(s, zfile, version="plus"):
                     )
                     for h in top
                 ]
-                (root / version / "review.json").write_text(json.dumps(queue, indent=2))
+                (
+                    dest / (f"{name}_review.json" if variants else "review.json")
+                ).write_text(json.dumps(queue, indent=2))
         result["error_rate"] = a[:, 2].sum() / a[:, 3].sum()
         outputs[name] = result
-        np.save(root / version / f"{name}.npy", preds)
-        print(s, name, *[round(float(v), 4) for v in result.values()])
-    (root / version / "fusion.json").write_text(json.dumps(outputs, indent=2))
+        np.save(dest / f"{name}.npy", preds)
+        print(
+            s,
+            name,
+            *[round(float(v), 4) for v in result.values() if not isinstance(v, dict)],
+        )
+    (dest / "fusion.json").write_text(json.dumps(outputs, indent=2))
 
 
 if __name__ == "__main__":
     with zipfile.ZipFile("data/semantic.zip") as z:
         for s in sys.argv[1:]:
-            evaluate(s, z)
+            if s != "--v2":
+                evaluate(
+                    s,
+                    z,
+                    variants=[
+                        "C",
+                        "D",
+                        "soft",
+                        "edge",
+                        "both",
+                        "guard",
+                        "surface",
+                        "anchor",
+                    ]
+                    if "--v2" in sys.argv
+                    else None,
+                )

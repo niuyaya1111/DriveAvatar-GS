@@ -5,7 +5,7 @@ import cv2, numpy as np, torch, json, time
 from torch.nn import functional as F
 
 W, H = 704, 188
-START = {"00": 250, "03": 20, "05": 100}
+START = {"02": 4391, "00": 250, "03": 20, "05": 100}
 N = 100
 TRAIN = np.where(np.arange(N) % 5 != 4)[0]
 TEST = np.where(np.arange(N) % 5 == 4)[0]
