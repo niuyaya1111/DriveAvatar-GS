@@ -1,5 +1,7 @@
 # DriveAvatar-GS｜从双目街景到车后行人
 
+**第二轮入口** · [15 分钟上手、消融表和两版简历](docs/第二轮与上手实验.md) · [复核与遮挡曲线](runs/v2/curves.png) · [复核反例](runs/v2/example.png)
+
 面向卓驭 3D 稠密重建与数据闭环岗位的个人研究原型。使用 KITTI-360 官方位姿，不估计相机轨迹。背景用 gsplat 真正训练，人体由 CesiumMan 蒙皮驱动，检测器权重冻结。建议打开 [实测报告](docs/实测报告.md) 和 [跟着代码学](docs/跟着代码学.md)，再看 [84 秒演示](runs/show/DriveAvatar.mp4)。
 
 ## 先看现成结果
@@ -9,7 +11,9 @@
 ```bash
 cd /data1/liuyading/xiangmu/DriveAvatar-GS
 source env.sh
+python src/lesson.py --seq 02 --top 128
 python src/check.py
+python src/verify.py --audit-only
 cat runs/03/plus/fusion.json
 ls runs/show
 ```
@@ -23,6 +27,7 @@ ls runs/show
 |runs/00、03、05|street.npz；base/dense/plus 各有 model.pt、views.npz、scores.json。plus 下 A–D.npy 顺序为 20 个留出帧，类别 0/1/2|
 |runs/sim/每段|rgb.mp4、meta.json、mask.npz、pred.json。mask 用 np.unpackbits(...,axis=-1) 解成 [60,2,188,704]，通道依次完整、可见。框为 xyxy，右下不含|
 |runs/sim/audit.json、runs/real.json|按视频汇总、未匹配候选和真实抽样计数|
+|runs/02、runs/v2/|新增路段 02 仅训练 plus；v2 下有各段消融、排序、五种布局计时及重载检查|
 |runs/show/|演示、重建、深度、复核、失败帧、人体局部图|
 
 ## 复现

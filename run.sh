@@ -19,3 +19,12 @@ python src/detect.py
 python src/real.py
 python src/check.py
 python src/show.py
+# Additional held-out route, ablations, fast detector and consistency checks
+python src/street.py 02
+python src/fit.py 02 plus 1200
+python src/fusion.py 02
+python src/fusion.py --v2 00 03 05 02
+python src/speed.py
+python src/figures.py
+python src/verify.py
+python src/lesson.py
