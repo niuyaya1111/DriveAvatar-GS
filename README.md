@@ -2,7 +2,9 @@
 
 **第二轮入口** · [15 分钟上手、消融表和两版简历](docs/第二轮与上手实验.md) · [复核与遮挡曲线](runs/v2/curves.png) · [复核反例](runs/v2/example.png)
 
-面向卓驭 3D 稠密重建与数据闭环岗位的个人研究原型。使用 KITTI-360 官方位姿，不估计相机轨迹。背景用 gsplat 真正训练，人体由 CesiumMan 蒙皮驱动，检测器权重冻结。建议打开 [实测报告](docs/实测报告.md) 和 [跟着代码学](docs/跟着代码学.md)，再看 [84 秒演示](runs/show/DriveAvatar.mp4)。
+**新增个人数字人接入** · [SMPL-H 实测、复现命令与四周改进计划](docs/个性化数字人接入与后续计划.md)。已从自己的 PhysHO 资产导出 54,632 个人体高斯，完成 6 段街景动作回放和遮挡标签检查；原 CesiumMan 实验另行保留。
+
+面向卓驭 3D 稠密重建与数据闭环岗位的个人研究原型。使用 KITTI-360 官方位姿，不估计相机轨迹。背景用 gsplat 真正训练，人体可选 CesiumMan 蒙皮资产或自己的 SMPL-H 高斯人物，原检测实验权重冻结。建议打开 [实测报告](docs/实测报告.md) 和 [跟着代码学](docs/跟着代码学.md)，再看 [84 秒演示](runs/show/DriveAvatar.mp4)。
 
 ## 先看现成结果
 
@@ -23,6 +25,7 @@ ls runs/show
 |src/street.py → src/fit.py|左右匹配、SegFormer 缓存、点云、高斯训练与留出评测|
 |src/fusion.py|目标反投影、概率融合、A/B/C/D 消融、复核图块坐标|
 |src/body.py → src/sim.py|glTF 关节、表面高斯、局部路面、合成与掩码|
+|tools/export_physho.py → src/physho_avatar.py|外部 PhysHO 人体导出、完整协方差与球谐外观、个性化街景回放|
 |src/detect.py、src/real.py|冻结 SSDLite，整图与固定窗口对照，另测真实抽样|
 |runs/00、03、05|street.npz；base/dense/plus 各有 model.pt、views.npz、scores.json。plus 下 A–D.npy 顺序为 20 个留出帧，类别 0/1/2|
 |runs/sim/每段|rgb.mp4、meta.json、mask.npz、pred.json。mask 用 np.unpackbits(...,axis=-1) 解成 [60,2,188,704]，通道依次完整、可见。框为 xyxy，右下不含|
@@ -49,4 +52,4 @@ run.sh 会覆盖同名实验结果。保留原结果可在项目旁另建代码�
 
 - [KITTI-360 数据申请](https://www.cvlibs.net/datasets/kitti-360/download.php) · [格式](https://www.cvlibs.net/datasets/kitti-360/documentation.php) · [类别定义](https://github.com/autonomousvision/kitti360Scripts/blob/master/kitti360scripts/helpers/labels.py)。本次按用户已登记的研究用途使用；对外演示或发布请按数据条款办理。
 - [gsplat](https://github.com/nerfstudio-project/gsplat) · [SegFormer B0 Cityscapes](https://huggingface.co/nvidia/segformer-b0-finetuned-cityscapes-1024-1024) · [SSDLite](https://pytorch.org/vision/stable/models/generated/torchvision.models.detection.ssdlite320_mobilenet_v3_large.html) · [LPIPS](https://github.com/richzhang/PerceptualSimilarity)。
-- [CesiumMan](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan) © 2017 Cesium，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本项目改变颜色、尺寸、动作时序并重采样为高斯；Cesium 标识另见上游声明。人体为公开工程资产，非本人训练的真人数字人。
+- [CesiumMan](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan) © 2017 Cesium，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本项目改变颜色、尺寸、动作时序并重采样为高斯；Cesium 标识另见上游声明。该分支人体为公开工程资产。新增的个性化分支使用已有 PhysHO 训练人物，说明见上方接入文档。
