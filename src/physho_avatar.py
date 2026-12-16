@@ -28,6 +28,8 @@ class PersonalizedActor:
         self.meta = json.loads((self.folder / "manifest.json").read_text())
         if self.meta["version"] != 1:
             raise ValueError("Unsupported avatar export version")
+        if self.meta.get("motion", {}).get("type") != "walking":
+            raise ValueError("Regenerate this avatar with the walking exporter; captured throwing replay is retired")
         with np.load(self.folder / "static.npz", allow_pickle=False) as static:
             self.scale, self.opacity, self.sh, self.anchor = (
                 gpu(static[k]) for k in ("scale", "opacity", "sh", "anchor"))
@@ -36,6 +38,8 @@ class PersonalizedActor:
             if self.sh_error > 1e-4:
                 raise ValueError(f"SH convention mismatch: {self.sh_error}")
         self.eye = torch.eye(4, device="cuda")[None]
+        with np.load(self.folder / "motion.npz", allow_pickle=False) as motion:
+            self.root_offsets = motion["root_offsets"].copy()
 
     def posed(self, index):
         with np.load(self.folder / f"frame_{index:04d}.npz", allow_pickle=False) as frame:
@@ -100,7 +104,7 @@ def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None):
     co = ground(data, i)
     rotation = surface_rotation(co, yaw)
     x = (u - K[0, 2]) * depth / K[0, 0]
-    foot = np.array([x, co[0] * x + co[1] * depth + co[2], depth])
+    foot_start = np.array([x, co[0] * x + co[1] * depth + co[2], depth])
     bg = scene["rgb"][i] / 255.
     background_depth = cv2.medianBlur(scene["depth"][i], 5)
     background_alpha = scene["alpha"][i]
@@ -111,6 +115,7 @@ def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None):
     stream = writer(folder / "rgb.mp4", fps=actor.meta["fps"])
     rows, masks = [], []
     for f, source_frame in enumerate(actor.meta["source_frames"]):
+        foot = foot_start + rotation @ actor.root_offsets[f]
         out, a = actor.draw(f, K, W, H, rotation, foot, degree)
         front = (out[:, :, 3] < background_depth + .04) | (background_alpha < .55)
         full = a > .45
@@ -127,7 +132,7 @@ def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None):
                     cv2.rectangle(marked, (b[0], b[1]), (b[2]-1, b[3]-1), color, 1)
             cv2.imwrite(str(folder / f"frame_{f:04d}.png"), cv2.cvtColor(marked, cv2.COLOR_RGB2BGR))
         masks.append(np.stack([full, visible]))
-        rows.append(dict(frame=f, source_frame=source_frame, full_box=box(full), box=box(visible),
+        rows.append(dict(frame=f, source_frame=source_frame, target_anchor=foot.tolist(), full_box=box(full), box=box(visible),
                          full_pixels=int(full.sum()), visible_pixels=int(visible.sum()),
                          visible_fraction=float(visible.sum()/full.sum())))
     stream.close()
@@ -136,10 +141,10 @@ def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None):
     metadata = dict(asset=actor.meta["asset"], avatar_model_sha256=actor.meta["model_sha256"],
                     scene=scene_id, background_frame=int(data["ids"][i]), intrinsics=K.tolist(),
                     c2w=data["c2w"][i].tolist(), fps=actor.meta["fps"], width=W, height=H,
-                    motion="captured SMPL-H action replay; fixed placement, original relative root motion",
+                    motion=actor.meta["motion"],
                     human_only=True, sh_degree=degree, depth=depth, yaw_degrees=yaw, anchor_pixel=u,
                     source_to_target_rotation=rotation.tolist(), source_anchor=actor.meta["anchor"],
-                    target_anchor=foot.tolist(), ground=co.tolist(),
+                    target_anchor=foot_start.tolist(), ground=co.tolist(),
                     composition="expected-depth foreground/background composition; not joint Gaussian sorting",
                     mask_channels=["full", "visible"], frames=rows)
     (folder / "meta.json").write_text(json.dumps(metadata, indent=2) + "\n")
@@ -168,7 +173,7 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--scenes", nargs="+", choices=list(SCENES), default=["00", "05"])
     ap.add_argument("--depths", nargs="+", type=float, default=[7., 10.4])
-    ap.add_argument("--yaw", type=float, default=0.)
+    ap.add_argument("--yaw", type=float, default=90.)
     ap.add_argument("--pixel", type=float, help="Horizontal anchor pixel; default is the original car-occlusion placement")
     ap.add_argument("--sh-degree", type=int, choices=[0, 1, 2, 3, 4], default=4)
     args = ap.parse_args()

@@ -32,11 +32,13 @@ def main():
     ap.add_argument("--physho", type=Path, required=True)
     ap.add_argument("--experiment", type=Path, required=True)
     ap.add_argument("--profile", type=Path, required=True)
-    ap.add_argument("--dataset", default="basketball")
-    ap.add_argument("--start", type=int, default=190)
-    ap.add_argument("--stop", type=int, default=286)
-    ap.add_argument("--stride", type=int, default=2)
-    ap.add_argument("--source-fps", type=float, default=30)
+    ap.add_argument("--motion-file", type=Path, help="SMPL walking NPY; defaults to PhysHO novel_poses/walking.npy")
+    ap.add_argument("--start", type=int, default=49)
+    ap.add_argument("--stop", type=int, default=117)
+    ap.add_argument("--cycles", type=int, default=2)
+    ap.add_argument("--stride", type=int, default=1)
+    ap.add_argument("--fps", "--source-fps", dest="source_fps", type=float, default=30,
+                    help="Chosen walking playback rate; source NPY has no timestamps")
     ap.add_argument("--output", type=Path, required=True)
     args = ap.parse_args()
     root, experiment, profile = (p.resolve() for p in
@@ -53,7 +55,6 @@ def main():
     os.chdir(root)
     sys.path.insert(0, str(root))
     from solver import TGFitter
-    from lib_data.physho_dataset import Dataset, assemble_pose
     from lib_render.gauspl_renderer import render_cam_pcl
     from lib_render.sh_utils import eval_sh
     from PIL import Image
@@ -74,15 +75,15 @@ def main():
     if signature.get("profile", profile_hash) != profile_hash:
         raise ValueError("Use the frozen profile that created the display asset")
     model = fitter.load_saved_model(str(model_path)).requires_grad_(False)
-    ds = Dataset(data_root=str(root / "data/PhysHO_dataset"), video_name=args.dataset,
-                 start_end_skip=(0, None, 1), no_cache=True, **fitter.pose_options)
-    pose = torch.from_numpy(assemble_pose(ds.smpl_params, slice(None))).to(device)
-    trans = torch.from_numpy(ds.smpl_params["transl"]).to(device)
-    pose_hash = digest(Path(ds.get_pose_file(str(root / "data/PhysHO_dataset" / args.dataset))))
-    if signature.get("articulated_poses", pose_hash) != pose_hash:
-        raise ValueError("Articulated poses changed since display-asset training")
-    if pose.shape[1:] != (52, 3) or args.stop > len(pose):
-        raise ValueError(f"Unexpected pose shape or interval: {pose.shape}")
+    from walk_motion import walking
+    motion_path = args.motion_file.resolve() if args.motion_file else root / "novel_poses/walking.npy"
+    # A neutral preview camera; no original capture frames/throwing poses needed.
+    pelvis = model.template.J_canonical[0, 0]
+    base_trans = pelvis.new_tensor([0., 0., 2.8]) - pelvis
+    pose, trans, root_offsets, motion = walking(model, motion_path,
+        Path(fitter.template_model_path), args.start, args.stop, args.cycles,
+        args.source_fps, base_trans)
+    motion["sha256"] = digest(motion_path)
     human = asset["display_labels"] == 1
     if (not human.any() or not (asset["display_labels"] == 0).any()
             or not torch.all((asset["display_labels"] == 0) | human)):
@@ -102,14 +103,11 @@ def main():
     if sh.shape[1] != (degree + 1) ** 2:
         raise ValueError("SH degree/coefficients mismatch")
     dest.mkdir(parents=True)
-    # Diagnostic reference camera at a small, proportional resolution.
-    with Image.open(ds.img_lists[args.start]) as source:
-        source_width, source_height = source.size
-    ratio = 480 / source_height
-    height, width = 480, round(source_width * ratio)
-    intr = np.array(ds.K, dtype=np.float32, copy=True)
-    intr[:2] *= ratio
-    ids = list(range(args.start, args.stop, args.stride))
+    height, width = 480, 270
+    intr = np.array([[650., 0., 135.], [0., 650., 220.], [0., 0., 1.]], dtype=np.float32)
+    ids = list(range(0, len(pose), args.stride))
+    np.savez_compressed(dest / "motion.npz", pose=pose[ids].cpu().numpy(),
+                        trans=trans[ids].cpu().numpy(), root_offsets=root_offsets[ids])
     stats, anchor = [], None
     with torch.inference_mode():
         for counter, f in enumerate(ids):
@@ -119,8 +117,8 @@ def main():
             # Same human LBS/display repair rule as PhysHO display_state. The
             # physical-object branch is intentionally never evaluated/exported.
             warp = frames @ asset["lbs_reference_frames_inverse"][human]
-            xyz = (asset["reference_xyz"][human] + xyz - asset["lbs_reference_xyz"][human]
-                   + torch.einsum("nij,nj->ni", warp, asset["offset"][human]))
+            residual = asset["reference_xyz"][human] + asset["offset"][human] - asset["lbs_reference_xyz"][human]
+            xyz = xyz + torch.einsum("nij,nj->ni", warp, residual)
             frames = warp @ asset["frames"][human]
             if not (torch.isfinite(xyz).all() and torch.isfinite(frames).all()):
                 raise ValueError(f"Nonfinite posed splats at source frame {f}")
@@ -150,11 +148,12 @@ def main():
                               bounds=torch.stack([xyz.min(0).values, xyz.max(0).values]).cpu().tolist()))
             print(f"export {counter+1}/{len(ids)} source={f}", flush=True)
     manifest = dict(version=1, asset="PhysHO personalized SMPL-H human",
-                    experiment=str(experiment), profile=str(profile), dataset=args.dataset,
+                    experiment=str(experiment), profile=str(profile),
                     model_sha256=model_hash, asset_sha256=asset_hash,
-                    profile_sha256=profile_hash, pose_sha256=pose_hash,
+                    profile_sha256=profile_hash, motion=motion,
                     human_gaussians=int(human.sum()), excluded_object_gaussians=int((~human).sum()),
-                    source_frames=ids, source_fps=args.source_fps, fps=args.source_fps/args.stride,
+                    source_frames=[args.start + f % (args.stop-args.start) for f in ids],
+                    motion_frame_indices=ids, source_fps=args.source_fps, fps=args.source_fps/args.stride,
                     sh_degree=degree, coordinate_system="source camera: right/down/forward",
                     metric_scale=1., scale_basis="SMPL-H reconstruction units assumed meters; no rescaling",
                     anchor=anchor.cpu().tolist(), anchor_basis="first-frame pelvis XZ and human Y 99.9% quantile; upright-camera assumption",

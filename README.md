@@ -2,7 +2,7 @@
 
 **第二轮入口** · [15 分钟上手、消融表和两版简历](docs/第二轮与上手实验.md) · [复核与遮挡曲线](runs/v2/curves.png) · [复核反例](runs/v2/example.png)
 
-**新增个人数字人接入** · [SMPL-H 实测、复现命令与四周改进计划](docs/个性化数字人接入与后续计划.md)。已从自己的 PhysHO 资产导出 54,632 个人体高斯，完成 6 段街景动作回放和遮挡标签检查；原 CesiumMan 实验另行保留。
+**个人数字人步行版** · [自己的高斯人物 + 步行动作：运行与说明](docs/个人高斯步行接入.md)。54,632 个人体高斯由步态驱动，在两段街景中行走并从车后穿出；30 fps，抛掷回放已退出当前入口。[步行演示](runs/personalized/walk_preview_v3/walking.mp4)。
 
 面向卓驭 3D 稠密重建与数据闭环岗位的个人研究原型。使用 KITTI-360 官方位姿，不估计相机轨迹。背景用 gsplat 真正训练，人体可选 CesiumMan 蒙皮资产或自己的 SMPL-H 高斯人物，原检测实验权重冻结。建议打开 [实测报告](docs/实测报告.md) 和 [跟着代码学](docs/跟着代码学.md)，再看 [84 秒演示](runs/show/DriveAvatar.mp4)。
 
@@ -25,7 +25,7 @@ ls runs/show
 |src/street.py → src/fit.py|左右匹配、SegFormer 缓存、点云、高斯训练与留出评测|
 |src/fusion.py|目标反投影、概率融合、A/B/C/D 消融、复核图块坐标|
 |src/body.py → src/sim.py|glTF 关节、表面高斯、局部路面、合成与掩码|
-|tools/export_physho.py → src/physho_avatar.py|外部 PhysHO 人体导出、完整协方差与球谐外观、个性化街景回放|
+|tools/walk_motion.py → tools/export_physho.py → src/physho_avatar.py|个人高斯、SMPL-H 步态、支撑脚位移、完整协方差与球谐外观、街景步行|
 |src/detect.py、src/real.py|冻结 SSDLite，整图与固定窗口对照，另测真实抽样|
 |runs/00、03、05|street.npz；base/dense/plus 各有 model.pt、views.npz、scores.json。plus 下 A–D.npy 顺序为 20 个留出帧，类别 0/1/2|
 |runs/sim/每段|rgb.mp4、meta.json、mask.npz、pred.json。mask 用 np.unpackbits(...,axis=-1) 解成 [60,2,188,704]，通道依次完整、可见。框为 xyxy，右下不含|
