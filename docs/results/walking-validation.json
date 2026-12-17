@@ -1,0 +1,46 @@
+{
+  "sh_max_error": 1.4901161193847656e-07,
+  "source_render_mae": 2.3501170015331224e-06,
+  "source_foreground_mae": 8.338517716087247e-06,
+  "source_render_p99": 0.0,
+  "source_foreground_pixels": 36056,
+  "comparison": "PhysHO rasterizer left, gsplat right; white background, same splats/camera",
+  "clips": [
+    {
+      "clip": "00_z7_yaw90_sh4",
+      "decoded_frames": 136,
+      "visible_range": [
+        0.44083969465648853,
+        0.9992927864214993
+      ],
+      "median_full_pixels": 1237.0
+    },
+    {
+      "clip": "00_z10.4_yaw90_sh4",
+      "decoded_frames": 136,
+      "visible_range": [
+        0.17261904761904762,
+        0.9558011049723757
+      ],
+      "median_full_pixels": 615.5
+    },
+    {
+      "clip": "05_z7_yaw90_sh4",
+      "decoded_frames": 136,
+      "visible_range": [
+        0.26108726752503575,
+        0.9982456140350877
+      ],
+      "median_full_pixels": 1301.0
+    },
+    {
+      "clip": "05_z10.4_yaw90_sh4",
+      "decoded_frames": 136,
+      "visible_range": [
+        0.22300140252454417,
+        0.9696969696969697
+      ],
+      "median_full_pixels": 662.0
+    }
+  ]
+}
