@@ -14,8 +14,9 @@ import torch.nn.functional as F
 from gsplat import rasterization
 from gsplat.cuda._wrapper import spherical_harmonics
 
-from street import K, H, W, load, view
+from street import K, H, W, RAYS, load, view
 from sim import ground, box, unit, writer, SCENES
+from occlusion import vehicle_proxies, plan_placement, vehicle_depth_layer, front_coverage, overlaps
 
 
 def gpu(x):
@@ -44,6 +45,19 @@ class PersonalizedActor:
     def posed(self, index):
         with np.load(self.folder / f"frame_{index:04d}.npz", allow_pickle=False) as frame:
             return gpu(frame["xyz"]), gpu(frame["frames"])
+
+    def footprint_bounds(self, rotation):
+        bounds = []
+        if not hasattr(self, "_footprint_xyz"):
+            self._footprint_xyz = []
+            anchor = self.anchor.cpu().numpy()
+            for i in range(len(self.root_offsets)):
+                with np.load(self.folder / f"frame_{i:04d}.npz", allow_pickle=False) as frame:
+                    self._footprint_xyz.append(frame["xyz"] - anchor)
+        for points in self._footprint_xyz:
+            xyz = points @ rotation.T
+            bounds.append(np.quantile(xyz[:, [0, 2]], [.005, .995], axis=0))
+        return np.asarray(bounds)
 
     def draw(self, index, intrinsic, width, height, rotation=None, foot=None, degree=None):
         xyz, frames = self.posed(index)
@@ -95,19 +109,48 @@ def source_check(actor, dest):
                 comparison="PhysHO rasterizer left, gsplat right; white background, same splats/camera")
 
 
-def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None):
+def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None, clearance=.05, strict=False):
     i, u, _ = SCENES[scene_id]
     if pixel is not None:
         u = pixel
     data = load(scene_id)
     scene = np.load(f"runs/{scene_id}/plus/views.npz")
     co = ground(data, i)
-    rotation = surface_rotation(co, yaw)
-    x = (u - K[0, 2]) * depth / K[0, 0]
-    foot_start = np.array([x, co[0] * x + co[1] * depth + co[2], depth])
+    proxies = vehicle_proxies(data["cars"][i], data["depth"][i], RAYS)
+    if not proxies:
+        raise ValueError(f"No reliable vehicle proxy for scene {scene_id}; inspect stereo and semantics")
+    best = None
+    for adjustment in ([0] if strict else [0, 5, -5, 10, -10, 15, -15, 20, -20]):
+        rotation = surface_rotation(co, yaw + adjustment)
+        try:
+            path, placement = plan_placement(depth, u, K, co, actor.root_offsets @ rotation.T,
+                                             actor.footprint_bounds(rotation), proxies, clearance, strict)
+        except ValueError:
+            if strict:
+                raise
+            continue
+        cost = abs(placement["depth_shift"]) + .04 * abs(adjustment)
+        if best is None or cost < best[0]:
+            best = (cost, rotation, path, placement, yaw + adjustment)
+        if cost == 0:
+            break
+    if best is None:
+        raise ValueError(f"No safe path for scene {scene_id}; choose another pixel")
+    _, rotation, path, placement, actual_yaw = best
+    # Report the collision count for the user's original heading as well.
+    original_rotation = surface_rotation(co, yaw)
+    original_x = (u - K[0, 2]) * depth / K[0, 0]
+    original_start = np.array([original_x, co[0] * original_x + co[1] * depth + co[2], depth])
+    placement["requested_collision_frames"] = int(overlaps(
+        original_start + actor.root_offsets @ original_rotation.T,
+        actor.footprint_bounds(original_rotation), proxies, clearance).sum())
+    placement.update(requested_yaw_degrees=yaw, effective_yaw_degrees=actual_yaw)
+    foot_start = path[0]
     bg = scene["rgb"][i] / 255.
     background_depth = cv2.medianBlur(scene["depth"][i], 5)
     background_alpha = scene["alpha"][i]
+    background_depth, background_known, layer_report = vehicle_depth_layer(
+        data["cars"][i], data["depth"][i], background_depth, background_alpha)
     scene.close()
     suffix = "" if pixel is None else f"_u{pixel:g}"
     folder = dest / f"{scene_id}_z{depth:g}_yaw{yaw:g}_sh{degree}{suffix}"
@@ -115,11 +158,11 @@ def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None):
     stream = writer(folder / "rgb.mp4", fps=actor.meta["fps"])
     rows, masks = [], []
     for f, source_frame in enumerate(actor.meta["source_frames"]):
-        foot = foot_start + rotation @ actor.root_offsets[f]
+        foot = path[f]
         out, a = actor.draw(f, K, W, H, rotation, foot, degree)
-        front = (out[:, :, 3] < background_depth + .04) | (background_alpha < .55)
+        front = front_coverage(out[:, :, 3], background_depth, background_known)
         full = a > .45
-        visible = full & front
+        visible = full & (front > .5)
         if not full.any():
             raise ValueError(f"Empty actor: {folder.name}, frame {f}")
         image = view(bg * (1 - (a * front)[..., None]) + out[:, :, :3] * front[..., None])
@@ -142,10 +185,12 @@ def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None):
                     scene=scene_id, background_frame=int(data["ids"][i]), intrinsics=K.tolist(),
                     c2w=data["c2w"][i].tolist(), fps=actor.meta["fps"], width=W, height=H,
                     motion=actor.meta["motion"],
-                    human_only=True, sh_degree=degree, depth=depth, yaw_degrees=yaw, anchor_pixel=u,
+                    human_only=True, sh_degree=degree, depth=float(foot_start[2]),
+                    requested_depth=depth, placement=placement, occlusion_layer=layer_report,
+                    yaw_degrees=actual_yaw, requested_yaw_degrees=yaw, anchor_pixel=u,
                     source_to_target_rotation=rotation.tolist(), source_anchor=actor.meta["anchor"],
                     target_anchor=foot_start.tolist(), ground=co.tolist(),
-                    composition="expected-depth foreground/background composition; not joint Gaussian sorting",
+                    composition="stereo-capped vehicle depth + smooth conservative depth coverage; not joint Gaussian sorting",
                     mask_channels=["full", "visible"], frames=rows)
     (folder / "meta.json").write_text(json.dumps(metadata, indent=2) + "\n")
     cap = cv2.VideoCapture(str(folder / "rgb.mp4"))
@@ -162,7 +207,8 @@ def generate(actor, dest, scene_id, depth, yaw, degree, pixel=None):
     assert np.array_equal(masks, restored) and not np.any(restored[:, 1] & ~restored[:, 0])
     result = dict(clip=folder.name, decoded_frames=count,
                   visible_range=[min(r["visible_fraction"] for r in rows), max(r["visible_fraction"] for r in rows)],
-                  median_full_pixels=float(np.median([r["full_pixels"] for r in rows])))
+                  median_full_pixels=float(np.median([r["full_pixels"] for r in rows])),
+                  placement=placement, occlusion_layer=layer_report)
     print(result, flush=True)
     return result
 
@@ -176,11 +222,15 @@ def main():
     ap.add_argument("--yaw", type=float, default=90.)
     ap.add_argument("--pixel", type=float, help="Horizontal anchor pixel; default is the original car-occlusion placement")
     ap.add_argument("--sh-degree", type=int, choices=[0, 1, 2, 3, 4], default=4)
+    ap.add_argument("--clearance", type=float, default=.05, help="Extra clearance from vehicle XZ proxies, in meters")
+    ap.add_argument("--strict-placement", action="store_true", help="Reject an intersecting requested path instead of adjusting its starting depth")
     args = ap.parse_args()
     if args.output.exists():
         raise FileExistsError(f"Choose a new output directory: {args.output}")
     if any(z <= .5 for z in args.depths):
         raise ValueError("Depth must exceed 0.5 m")
+    if args.clearance < 0:
+        raise ValueError("Clearance must be nonnegative")
     args.output.mkdir(parents=True)
     torch.set_num_threads(4)
     with torch.inference_mode():
@@ -188,7 +238,8 @@ def main():
         if args.sh_degree > actor.meta["sh_degree"]:
             raise ValueError("Requested SH degree exceeds export degree")
         report = source_check(actor, args.output)
-        report["clips"] = [generate(actor, args.output, s, z, args.yaw, args.sh_degree, args.pixel)
+        report["clips"] = [generate(actor, args.output, s, z, args.yaw, args.sh_degree, args.pixel,
+                                   args.clearance, args.strict_placement)
                            for s in args.scenes for z in args.depths]
     (args.output / "validation.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))

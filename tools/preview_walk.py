@@ -37,7 +37,7 @@ def main():
             canvas = Image.new("RGB", (974, 520), (247, 249, 251))
             canvas.paste(portrait, (0, 36))
             draw = ImageDraw.Draw(canvas)
-            draw.text((12, 7), "你的人体高斯 + 步行动作", font=font, fill=(25, 35, 48))
+            draw.text((12, 7), "个人高斯人物 · SMPL-H 步行", font=small, fill=(25, 35, 48))
             for j, ((_, title), cap) in enumerate(zip(clips, caps)):
                 ok, frame = cap.read()
                 if not ok:
@@ -45,7 +45,7 @@ def main():
                 y = j*242
                 canvas.paste(Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), (270, y+36))
                 draw.text((282, y+7), title, font=font, fill=(25, 35, 48))
-            draw.text((282, 490), "30 fps · 腿部交替、自然摆臂 · 位移随脚掌支撑阶段计算", font=font, fill=(40, 50, 65))
+            draw.text((282, 490), "车辆占用检查 · 姿态与根位移同步 · 30 fps 回放", font=font, fill=(40, 50, 65))
             stream.send(np.asarray(canvas).copy())
             if f == 17:
                 canvas.save(args.output / "preview.png")

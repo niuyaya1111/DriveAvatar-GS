@@ -10,37 +10,417 @@
       "clip": "00_z7_yaw90_sh4",
       "decoded_frames": 136,
       "visible_range": [
-        0.44083969465648853,
-        0.9992927864214993
+        0.157514450867052,
+        0.9516908212560387
       ],
-      "median_full_pixels": 1237.0
+      "median_full_pixels": 607.5,
+      "placement": {
+        "requested_depth": 7.0,
+        "effective_depth": 10.3,
+        "depth_shift": 3.3,
+        "clearance_m": 0.05,
+        "requested_collision_frames": 55,
+        "remaining_collision_frames": 0,
+        "vehicle_proxies": [
+          {
+            "center": [
+              3.3318755626678467,
+              7.459072113037109
+            ],
+            "size": [
+              4.0096354484558105,
+              1.784765362739563
+            ],
+            "angle": 82.44534301757812,
+            "samples": 417,
+            "corners": [
+              [
+                2.183661699295044,
+                5.588979721069336
+              ],
+              [
+                3.952934980392456,
+                5.35433292388916
+              ],
+              [
+                4.48008918762207,
+                9.329164505004883
+              ],
+              [
+                2.7108161449432373,
+                9.563811302185059
+              ]
+            ]
+          },
+          {
+            "center": [
+              3.5564939975738525,
+              12.852704048156738
+            ],
+            "size": [
+              4.415332794189453,
+              1.55
+            ],
+            "angle": 82.72085571289062,
+            "samples": 141,
+            "corners": [
+              [
+                2.5080208778381348,
+                10.761025428771973
+              ],
+              [
+                4.045528411865234,
+                10.564635276794434
+              ],
+              [
+                4.60496711730957,
+                14.944382667541504
+              ],
+              [
+                3.0674595832824707,
+                15.140772819519043
+              ]
+            ]
+          }
+        ],
+        "proxy_basis": "stereo + vehicle semantics, XZ clusters and conservative boxes",
+        "human_proxy": "per-frame 0.5%-99.5% Gaussian-center XZ bounds after orientation",
+        "geometry_guarantee": "proxy clearance only; not full physical collision",
+        "requested_yaw_degrees": 90.0,
+        "effective_yaw_degrees": 95.0
+      },
+      "occlusion_layer": {
+        "vehicle_pixels": 6517,
+        "stereo_supported_pixels": 4940,
+        "low_alpha_vehicle_pixels": 1
+      }
     },
     {
       "clip": "00_z10.4_yaw90_sh4",
       "decoded_frames": 136,
       "visible_range": [
-        0.17261904761904762,
-        0.9558011049723757
+        0.157514450867052,
+        0.9516908212560387
       ],
-      "median_full_pixels": 615.5
+      "median_full_pixels": 607.5,
+      "placement": {
+        "requested_depth": 10.4,
+        "effective_depth": 10.3,
+        "depth_shift": -0.1,
+        "clearance_m": 0.05,
+        "requested_collision_frames": 12,
+        "remaining_collision_frames": 0,
+        "vehicle_proxies": [
+          {
+            "center": [
+              3.3318755626678467,
+              7.459072113037109
+            ],
+            "size": [
+              4.0096354484558105,
+              1.784765362739563
+            ],
+            "angle": 82.44534301757812,
+            "samples": 417,
+            "corners": [
+              [
+                2.183661699295044,
+                5.588979721069336
+              ],
+              [
+                3.952934980392456,
+                5.35433292388916
+              ],
+              [
+                4.48008918762207,
+                9.329164505004883
+              ],
+              [
+                2.7108161449432373,
+                9.563811302185059
+              ]
+            ]
+          },
+          {
+            "center": [
+              3.5564939975738525,
+              12.852704048156738
+            ],
+            "size": [
+              4.415332794189453,
+              1.55
+            ],
+            "angle": 82.72085571289062,
+            "samples": 141,
+            "corners": [
+              [
+                2.5080208778381348,
+                10.761025428771973
+              ],
+              [
+                4.045528411865234,
+                10.564635276794434
+              ],
+              [
+                4.60496711730957,
+                14.944382667541504
+              ],
+              [
+                3.0674595832824707,
+                15.140772819519043
+              ]
+            ]
+          }
+        ],
+        "proxy_basis": "stereo + vehicle semantics, XZ clusters and conservative boxes",
+        "human_proxy": "per-frame 0.5%-99.5% Gaussian-center XZ bounds after orientation",
+        "geometry_guarantee": "proxy clearance only; not full physical collision",
+        "requested_yaw_degrees": 90.0,
+        "effective_yaw_degrees": 95.0
+      },
+      "occlusion_layer": {
+        "vehicle_pixels": 6517,
+        "stereo_supported_pixels": 4940,
+        "low_alpha_vehicle_pixels": 1
+      }
     },
     {
       "clip": "05_z7_yaw90_sh4",
       "decoded_frames": 136,
       "visible_range": [
-        0.26108726752503575,
-        0.9982456140350877
+        0.21580928481806774,
+        0.9768595041322314
       ],
-      "median_full_pixels": 1301.0
+      "median_full_pixels": 716.0,
+      "placement": {
+        "requested_depth": 7.0,
+        "effective_depth": 9.65,
+        "depth_shift": 2.65,
+        "clearance_m": 0.05,
+        "requested_collision_frames": 55,
+        "remaining_collision_frames": 0,
+        "vehicle_proxies": [
+          {
+            "center": [
+              -7.084970474243164,
+              16.409242630004883
+            ],
+            "size": [
+              4.814011573791504,
+              3.3317198753356934
+            ],
+            "angle": 16.473596572875977,
+            "samples": 624,
+            "corners": [
+              [
+                -9.86556339263916,
+                17.324155807495117
+              ],
+              [
+                -8.9207763671875,
+                14.129202842712402
+              ],
+              [
+                -4.304377555847168,
+                15.494329452514648
+              ],
+              [
+                -5.249164581298828,
+                18.689281463623047
+              ]
+            ]
+          },
+          {
+            "center": [
+              -4.926684856414795,
+              9.930933952331543
+            ],
+            "size": [
+              3.2,
+              1.55
+            ],
+            "angle": 56.176700592041016,
+            "samples": 150,
+            "corners": [
+              [
+                -6.4611358642578125,
+                9.033111572265625
+              ],
+              [
+                -5.173460960388184,
+                8.170330047607422
+              ],
+              [
+                -3.3922338485717773,
+                10.828756332397461
+              ],
+              [
+                -4.679908752441406,
+                11.691537857055664
+              ]
+            ]
+          },
+          {
+            "center": [
+              4.641395568847656,
+              6.985002517700195
+            ],
+            "size": [
+              2.0652999877929688,
+              3.626765251159668
+            ],
+            "angle": 0.7820966839790344,
+            "samples": 364,
+            "corners": [
+              [
+                3.584089756011963,
+                8.784120559692383
+              ],
+              [
+                3.633594036102295,
+                5.157693386077881
+              ],
+              [
+                5.69870138168335,
+                5.185884475708008
+              ],
+              [
+                5.649197101593018,
+                8.812311172485352
+              ]
+            ]
+          }
+        ],
+        "proxy_basis": "stereo + vehicle semantics, XZ clusters and conservative boxes",
+        "human_proxy": "per-frame 0.5%-99.5% Gaussian-center XZ bounds after orientation",
+        "geometry_guarantee": "proxy clearance only; not full physical collision",
+        "requested_yaw_degrees": 90.0,
+        "effective_yaw_degrees": 95.0
+      },
+      "occlusion_layer": {
+        "vehicle_pixels": 10322,
+        "stereo_supported_pixels": 9692,
+        "low_alpha_vehicle_pixels": 2
+      }
     },
     {
       "clip": "05_z10.4_yaw90_sh4",
       "decoded_frames": 136,
       "visible_range": [
         0.22300140252454417,
-        0.9696969696969697
+        0.968013468013468
       ],
-      "median_full_pixels": 662.0
+      "median_full_pixels": 662.0,
+      "placement": {
+        "requested_depth": 10.4,
+        "effective_depth": 10.4,
+        "depth_shift": -0.0,
+        "clearance_m": 0.05,
+        "requested_collision_frames": 0,
+        "remaining_collision_frames": 0,
+        "vehicle_proxies": [
+          {
+            "center": [
+              -7.084970474243164,
+              16.409242630004883
+            ],
+            "size": [
+              4.814011573791504,
+              3.3317198753356934
+            ],
+            "angle": 16.473596572875977,
+            "samples": 624,
+            "corners": [
+              [
+                -9.86556339263916,
+                17.324155807495117
+              ],
+              [
+                -8.9207763671875,
+                14.129202842712402
+              ],
+              [
+                -4.304377555847168,
+                15.494329452514648
+              ],
+              [
+                -5.249164581298828,
+                18.689281463623047
+              ]
+            ]
+          },
+          {
+            "center": [
+              -4.926684856414795,
+              9.930933952331543
+            ],
+            "size": [
+              3.2,
+              1.55
+            ],
+            "angle": 56.176700592041016,
+            "samples": 150,
+            "corners": [
+              [
+                -6.4611358642578125,
+                9.033111572265625
+              ],
+              [
+                -5.173460960388184,
+                8.170330047607422
+              ],
+              [
+                -3.3922338485717773,
+                10.828756332397461
+              ],
+              [
+                -4.679908752441406,
+                11.691537857055664
+              ]
+            ]
+          },
+          {
+            "center": [
+              4.641395568847656,
+              6.985002517700195
+            ],
+            "size": [
+              2.0652999877929688,
+              3.626765251159668
+            ],
+            "angle": 0.7820966839790344,
+            "samples": 364,
+            "corners": [
+              [
+                3.584089756011963,
+                8.784120559692383
+              ],
+              [
+                3.633594036102295,
+                5.157693386077881
+              ],
+              [
+                5.69870138168335,
+                5.185884475708008
+              ],
+              [
+                5.649197101593018,
+                8.812311172485352
+              ]
+            ]
+          }
+        ],
+        "proxy_basis": "stereo + vehicle semantics, XZ clusters and conservative boxes",
+        "human_proxy": "per-frame 0.5%-99.5% Gaussian-center XZ bounds after orientation",
+        "geometry_guarantee": "proxy clearance only; not full physical collision",
+        "requested_yaw_degrees": 90.0,
+        "effective_yaw_degrees": 90.0
+      },
+      "occlusion_layer": {
+        "vehicle_pixels": 10322,
+        "stereo_supported_pixels": 9692,
+        "low_alpha_vehicle_pixels": 2
+      }
     }
   ]
 }

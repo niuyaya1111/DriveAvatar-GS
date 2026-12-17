@@ -1,0 +1,55 @@
+{
+  "before": "walk_v3",
+  "after": "walk_v5_clearance",
+  "proxy_basis": "0.5%-99.5% Gaussian-center XZ bounds; vehicle boxes expanded by 0.05 m",
+  "audit_method": "independent separating-axis test on saved poses, anchors and vehicle proxies, 1e-6 m boundary tolerance",
+  "clips": [
+    {
+      "clip": "00_z10.4_yaw90_sh4",
+      "frames_checked": 136,
+      "before_overlap_frames_sat": 13,
+      "before_overlap_frames_renderer": 12,
+      "after_overlap_frames_sat": 0,
+      "effective_depth": 10.3,
+      "effective_yaw": 95.0
+    },
+    {
+      "clip": "00_z7_yaw90_sh4",
+      "frames_checked": 136,
+      "before_overlap_frames_sat": 55,
+      "before_overlap_frames_renderer": 55,
+      "after_overlap_frames_sat": 0,
+      "effective_depth": 10.3,
+      "effective_yaw": 95.0
+    },
+    {
+      "clip": "05_z10.4_yaw90_sh4",
+      "frames_checked": 136,
+      "before_overlap_frames_sat": 0,
+      "before_overlap_frames_renderer": 0,
+      "after_overlap_frames_sat": 0,
+      "effective_depth": 10.4,
+      "effective_yaw": 90.0
+    },
+    {
+      "clip": "05_z7_yaw90_sh4",
+      "frames_checked": 136,
+      "before_overlap_frames_sat": 55,
+      "before_overlap_frames_renderer": 55,
+      "after_overlap_frames_sat": 0,
+      "effective_depth": 9.65,
+      "effective_yaw": 95.0
+    }
+  ],
+  "scope": "estimated proxy collision checks, not a physical collision guarantee",
+  "total_frames_checked": 544,
+  "after_overlap_frames_sat": 0,
+  "unique_effective_paths": 3,
+  "duplicate_path_clips": [
+    [
+      "00_z7_yaw90_sh4",
+      "00_z10.4_yaw90_sh4"
+    ]
+  ],
+  "boundary_note": "SAT and renderer use different boundary/area tolerances; one original near-contact frame differs. Both report zero overlap for all corrected frames."
+}
