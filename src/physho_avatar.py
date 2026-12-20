@@ -59,8 +59,8 @@ class PersonalizedActor:
             bounds.append(np.quantile(xyz[:, [0, 2]], [.005, .995], axis=0))
         return np.asarray(bounds)
 
-    def draw(self, index, intrinsic, width, height, rotation=None, foot=None, degree=None):
-        xyz, frames = self.posed(index)
+    def gaussians(self, pose, rotation=None, foot=None, degree=None):
+        xyz, frames = pose
         if rotation is not None:
             r = gpu(rotation)
             xyz = (xyz - self.anchor) @ r.T + gpu(foot)
@@ -72,6 +72,10 @@ class PersonalizedActor:
         dirs = F.normalize(torch.einsum("nji,nj->ni", frames, F.normalize(xyz, dim=-1)), dim=-1)
         degree = self.meta["sh_degree"] if degree is None else degree
         rgb = (spherical_harmonics(degree, dirs, self.sh) + .5).clamp_min(0)
+        return xyz.contiguous(), covars, rgb
+
+    def draw(self, index, intrinsic, width, height, rotation=None, foot=None, degree=None):
+        xyz, covars, rgb = self.gaussians(self.posed(index), rotation, foot, degree)
         out, alpha, _ = rasterization(
             xyz.contiguous(), None, None, self.opacity, rgb,
             self.eye, gpu(intrinsic)[None], width, height,
